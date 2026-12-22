@@ -1,3 +1,4 @@
+@php use Illuminate\Support\Arr; @endphp
 @if ($crud->model->translationEnabled())
 <input type="hidden" name="locale" value={{ $crud->request->input('locale')?$crud->request->input('locale'):App::getLocale() }}>
 @endif
@@ -49,7 +50,7 @@
       // Place the focus on the first element in the form
       @if( $crud->autoFocusOnFirstField )
         @php
-          $focusField = array_first($fields, function($field) {
+          $focusField = Arr::first($fields, function($field) {
               return isset($field['auto_focus']) && $field['auto_focus'] == true;
           });
         @endphp

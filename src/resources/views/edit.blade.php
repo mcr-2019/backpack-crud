@@ -23,7 +23,9 @@
 
 		@include('crud::inc.grouped_errors')
 
-		  {!! Form::open(array('url' => $crud->route.'/'.$entry->getKey(), 'method' => 'put', 'files'=>$crud->hasUploadFields('update', $entry->getKey()))) !!}
+		  <form method="POST" action="{{ url($crud->route.'/'.$entry->getKey()) }}" @if($crud->hasUploadFields('update', $entry->getKey())) enctype="multipart/form-data" @endif>
+          @csrf
+          @method('PUT')
 		  <div class="box">
 		    <div class="box-header with-border">
 		    	@if ($crud->model->translationEnabled())
@@ -58,7 +60,7 @@
 
 		    </div><!-- /.box-footer-->
 		  </div><!-- /.box -->
-		  {!! Form::close() !!}
+		  </form>
 	</div>
 </div>
 @endsection

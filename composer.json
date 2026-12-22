@@ -1,6 +1,6 @@
 {
     "name": "backpack/crud",
-    "description": "Quickly build an admin interface for your Eloquent models, using Laravel 5. Build a CMS in a matter of minutes.",
+    "description": "Custom Backpack CRUD package compatible with PHP 8.2 and Laravel 11.",
     "keywords": [
         "CRUD",
         "create",
@@ -11,7 +11,7 @@
         "admin interface",
         "CMS"
     ],
-    "homepage": "https://github.com/laravel-backpack/CRUD",
+    "homepage": "https://github.com/mcr-2019/backpack-crud",
     "license": "MIT",
     "authors": [
         {
@@ -22,17 +22,13 @@
         }
     ],
     "require": {
-        "backpack/base": "^0.7.15",
-        "laravelcollective/html": "~5.0",
-        "barryvdh/laravel-elfinder": "^0.3.10",
-        "livecontrol/eloquent-datatable": "^0.1.5",
-        "doctrine/dbal": "^2.5",
-        "venturecraft/revisionable": "1.*",
-        "intervention/image": "^2.3"
+        "php": "^8.2",
+        "laravel/framework": "^11.0",
+        "backpack/base": "dev-master",
+        "venturecraft/revisionable": "1.*"
     },
     "require-dev": {
-        "phpunit/phpunit" : "4.*",
-        "scrutinizer/ocular": "~1.1"
+        "phpunit/phpunit": "^10.5"
     },
     "autoload": {
         "psr-4": {
@@ -49,7 +45,22 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-master": "1.0-dev"
+            "dev-3.2-custom": "3.2.x-dev"
+        },
+        "laravel": {
+            "providers": [
+                "Backpack\\CRUD\\CrudServiceProvider"
+            ]
+        }
+    },
+    "repositories": [{
+        "name": "backpack-base",
+        "type": "vcs",
+        "url": "https://github.com/mcr-2019/backpack-base"
+    }],
+    "config": {
+        "audit": {
+            "block-insecure": false
         }
     }
 }

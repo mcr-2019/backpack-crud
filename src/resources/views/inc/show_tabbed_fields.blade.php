@@ -1,3 +1,4 @@
+@php use Illuminate\Support\Str; @endphp
 @php
     $horizontalTabs = $crud->getTabsType()=='horizontal' ? true : false;
 @endphp
@@ -25,7 +26,7 @@
         <ul class="nav {{ $horizontalTabs ? 'nav-tabs' : 'nav-stacked nav-pills'}}" role="tablist">
             @foreach ($crud->getTabs() as $k => $tab)
                 <li role="presentation" class="{{$k == 0 ? 'active' : ''}}">
-                    <a href="#tab_{{ camel_case($tab) }}" aria-controls="tab_{{ camel_case($tab) }}" role="tab" data-toggle="tab">{{ $tab }}</a>
+                    <a href="#tab_{{ Str::camel($tab) }}" aria-controls="tab_{{ Str::camel($tab) }}" role="tab" data-toggle="tab">{{ $tab }}</a>
                 </li>
             @endforeach
         </ul>
@@ -36,7 +37,7 @@
 <div class="tab-content {{$horizontalTabs ? 'col-md-12' : 'col-md-9 m-t-10'}}">
 
     @foreach ($crud->getTabs() as $k => $tab)
-    <div role="tabpanel" class="tab-pane{{$k == 0 ? ' active' : ''}}" id="tab_{{ camel_case($tab) }}">
+    <div role="tabpanel" class="tab-pane{{$k == 0 ? ' active' : ''}}" id="tab_{{ Str::camel($tab) }}">
 
         @include('crud::inc.show_fields', ['fields' => $crud->getTabFields($tab)])
 

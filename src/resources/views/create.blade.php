@@ -23,7 +23,8 @@
 
 		@include('crud::inc.grouped_errors')
 
-		  {!! Form::open(array('url' => $crud->route, 'method' => 'post', 'files'=>$crud->hasUploadFields('create'))) !!}
+		  <form method="POST" action="{{ url($crud->route) }}" @if($crud->hasUploadFields('create')) enctype="multipart/form-data" @endif>
+          @csrf
 		  <div class="box">
 
 		    <div class="box-header with-border">
@@ -44,7 +45,7 @@
 		    </div><!-- /.box-footer-->
 
 		  </div><!-- /.box -->
-		  {!! Form::close() !!}
+		  </form>
 	</div>
 </div>
 

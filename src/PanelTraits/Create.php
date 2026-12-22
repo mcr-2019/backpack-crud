@@ -2,6 +2,8 @@
 
 namespace Backpack\CRUD\PanelTraits;
 
+use Illuminate\Support\Arr;
+
 trait Create
 {
     /*
@@ -23,8 +25,8 @@ trait Create
         $data = $this->compactFakeFields($data, 'create');
 
         // ommit the n-n relationships when updating the eloquent item
-        $nn_relationships = array_pluck($this->getRelationFieldsWithPivot('update'), 'name');
-        $item = $this->model->create(array_except($data, $nn_relationships));
+        $nn_relationships = Arr::pluck($this->getRelationFieldsWithPivot('update'), 'name');
+        $item = $this->model->create(Arr::except($data, $nn_relationships));
 
         // if there are any relationships available, also sync those
         $this->syncPivot($item, $data);
@@ -87,7 +89,7 @@ trait Create
     {
         $all_relation_fields = $this->getRelationFields($form);
 
-        return array_where($all_relation_fields, function ($value, $key) {
+        return Arr::where($all_relation_fields, function ($value, $key) {
             return isset($value['pivot']) && $value['pivot'];
         });
     }

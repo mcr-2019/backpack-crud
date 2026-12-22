@@ -2,9 +2,9 @@
 
 namespace Backpack\CRUD;
 
-use DB;
-use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 
 trait CrudTrait
 {
@@ -16,21 +16,37 @@ trait CrudTrait
 
     public static function getPossibleEnumValues($field_name)
     {
-        $instance = new static(); // create an instance of the model to be able to get the table name
-        $type = DB::select(DB::raw('SHOW COLUMNS FROM `'.Config::get('database.connections.'.env('DB_CONNECTION').'.prefix').$instance->getTable().'` WHERE Field = "'.$field_name.'"'))[0]->Type;
-        preg_match('/^enum\((.*)\)$/', $type, $matches);
-        $enum = [];
-        foreach (explode(',', $matches[1]) as $value) {
-            $enum[] = trim($value, "'");
+        $instance = new static();
+        $schema = DB::connection($instance->getConnectionName())->getSchemaBuilder();
+        $column = Arr::first($schema->getColumns($instance->getTable()), function ($column) use ($field_name) {
+            return strcasecmp($column['name'], $field_name) === 0;
+        });
+
+        if (! $column) {
+            throw new \InvalidArgumentException(sprintf(
+                'Column [%s] does not exist on table [%s].',
+                $field_name,
+                $instance->getTable()
+            ));
         }
 
-        return $enum;
+        $type = $column['type'] ?? $column['type_name'] ?? '';
+        if (! preg_match('/^enum\((.*)\)$/i', $type, $matches)) {
+            return [];
+        }
+
+        // Parse quoted enum values, including values containing commas or escaped quotes.
+        preg_match_all("/'((?:\\\\.|''|[^'])*)'/", $matches[1], $values);
+
+        return array_map(function ($value) {
+            return str_replace(["\\'", "''"], "'", $value);
+        }, $values[1]);
     }
 
     public static function getEnumValuesAsAssociativeArray($field_name)
     {
         $instance = new static();
-        $enum_values = $instance->getPossibleEnumValues($field_name);
+        $enum_values = static::getPossibleEnumValues($field_name);
 
         $array = array_flip($enum_values);
 
@@ -47,12 +63,22 @@ trait CrudTrait
         $instance = new static();
 
         $conn = DB::connection($instance->getConnectionName());
-        $table = Config::get('database.connections.'.env('DB_CONNECTION').'.prefix').$instance->getTable();
+        $table = $instance->getTable();
 
-        // register the enum column type, because Doctrine doesn't support it
-        $conn->getDoctrineSchemaManager()->getDatabasePlatform()->registerDoctrineTypeMapping('enum', 'string');
+        // get column metadata using Laravel's schema builder
+        $column = Arr::first($conn->getSchemaBuilder()->getColumns($table), function ($column) use ($column_name) {
+            return strcasecmp($column['name'], $column_name) === 0;
+        });
 
-        return ! $conn->getDoctrineColumn($table, $column_name)->getNotnull();
+        if (! $column) {
+            throw new \InvalidArgumentException(sprintf(
+                'Column [%s] does not exist on table [%s].',
+                $column_name,
+                $table
+            ));
+        }
+
+        return (bool) $column['nullable'];
     }
 
     /*
@@ -183,7 +209,7 @@ trait CrudTrait
             $attribute_value = (array) $this->{$attribute_name};
             foreach ($files_to_clear as $key => $filename) {
                 \Storage::disk($disk)->delete($filename);
-                $attribute_value = array_where($attribute_value, function ($value, $key) use ($filename) {
+                $attribute_value = Arr::where($attribute_value, function ($value, $key) use ($filename) {
                     return $value != $filename;
                 });
             }

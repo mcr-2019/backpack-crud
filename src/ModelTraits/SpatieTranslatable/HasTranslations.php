@@ -3,6 +3,7 @@
 namespace Backpack\CRUD\ModelTraits\SpatieTranslatable;
 
 use Spatie\Translatable\HasTranslations as OriginalHasTranslations;
+use Illuminate\Support\Arr;
 
 trait HasTranslations
 {
@@ -56,7 +57,7 @@ trait HasTranslations
     public static function create(array $attributes = [])
     {
         $locale = $attributes['locale'] ?? \App::getLocale();
-        $attributes = array_except($attributes, ['locale']);
+        $attributes = Arr::except($attributes, ['locale']);
 
         $model = new static();
 
@@ -87,7 +88,7 @@ trait HasTranslations
         }
 
         $locale = $attributes['locale'] ?? \App::getLocale();
-        $attributes = array_except($attributes, ['locale']);
+        $attributes = Arr::except($attributes, ['locale']);
 
         // do the actual saving
         foreach ($attributes as $attribute => $value) {

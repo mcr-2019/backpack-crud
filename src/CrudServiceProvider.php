@@ -74,27 +74,27 @@ class CrudServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        $this->app->bind('CRUD', function ($app) {
-            return new CRUD($app);
+        // Keep one CrudPanel instance per request. Laravel 11 supports scoped bindings.
+        $this->app->scoped(CrudPanel::class, function () {
+            return new CrudPanel();
         });
+        $this->app->alias(CrudPanel::class, 'crud');
 
-        // register its dependencies
+        // Register Backpack Base, which provides the admin layout and authentication.
         $this->app->register(\Backpack\Base\BaseServiceProvider::class);
-        $this->app->register(\Collective\Html\HtmlServiceProvider::class);
-        $this->app->register(\Barryvdh\Elfinder\ElfinderServiceProvider::class);
-        $this->app->register(\Intervention\Image\ImageServiceProvider::class);
 
-        // register their aliases
-        $loader = \Illuminate\Foundation\AliasLoader::getInstance();
-        $loader->alias('CRUD', \Backpack\CRUD\CrudServiceProvider::class);
-        $loader->alias('Form', \Collective\Html\FormFacade::class);
-        $loader->alias('Html', \Collective\Html\HtmlFacade::class);
-        $loader->alias('Image', \Intervention\Image\Facades\Image::class);
+        // File manager integration is optional; CRUD itself does not require elFinder.
+        if (class_exists(\Barryvdh\Elfinder\ElfinderServiceProvider::class)) {
+            $this->app->register(\Barryvdh\Elfinder\ElfinderServiceProvider::class);
 
-        // map the elfinder prefix
-        if (! \Config::get('elfinder.route.prefix')) {
-            \Config::set('elfinder.route.prefix', \Config::get('backpack.base.route_prefix').'/elfinder');
+            if (! \Config::get('elfinder.route.prefix')) {
+                \Config::set('elfinder.route.prefix', \Config::get('backpack.base.route_prefix').'/elfinder');
+            }
         }
+
+        // Preserve the historical CRUD facade without relying on Laravel's removed Form/Html aliases.
+        $loader = \Illuminate\Foundation\AliasLoader::getInstance();
+        $loader->alias('CRUD', \Backpack\CRUD\CrudPanelFacade::class);
     }
 
     public static function resource($name, $controller, array $options = [])

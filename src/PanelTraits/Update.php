@@ -2,6 +2,8 @@
 
 namespace Backpack\CRUD\PanelTraits;
 
+use Illuminate\Support\Arr;
+
 trait Update
 {
     /*
@@ -28,8 +30,8 @@ trait Update
         $this->syncPivot($item, $data, 'update');
 
         // ommit the n-n relationships when updating the eloquent item
-        $nn_relationships = array_pluck($this->getRelationFieldsWithPivot('update'), 'name');
-        $data = array_except($data, $nn_relationships);
+        $nn_relationships = Arr::pluck($this->getRelationFieldsWithPivot('update'), 'name');
+        $data = Arr::except($data, $nn_relationships);
         $updated = $item->update($data);
 
         return $item;

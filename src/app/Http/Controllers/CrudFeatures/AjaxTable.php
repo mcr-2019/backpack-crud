@@ -2,54 +2,112 @@
 
 namespace Backpack\CRUD\app\Http\Controllers\CrudFeatures;
 
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\View;
+
 trait AjaxTable
 {
     /**
-     * Respond with the JSON of one or more rows, depending on the POST parameters.
-     * @return JSON Array of cells in HTML form.
+     * Respond with server-side DataTables data.
+     *
+     * The old livecontrol/eloquent-datatable dependency is intentionally not
+     * used: this implementation relies only on Laravel's query builder and
+     * keeps the response format expected by DataTables 1.10.
      */
     public function search()
     {
         $this->crud->hasAccessOrFail('list');
 
-        // create an array with the names of the searchable columns
         $columns = collect($this->crud->columns)
-                    ->reject(function ($column, $key) {
-                        // the select_multiple columns are not searchable
-                        return isset($column['type']) && $column['type'] == 'select_multiple';
-                    })
-                    ->pluck('name')
-                    // add the primary key, otherwise the buttons won't work
-                    ->merge($this->crud->model->getKeyName())
-                    ->toArray();
+            ->reject(function ($column) {
+                return isset($column['type']) && $column['type'] === 'select_multiple';
+            })
+            ->pluck('name')
+            ->filter()
+            ->push($this->crud->model->getKeyName())
+            ->unique()
+            ->values()
+            ->all();
 
-        // structure the response in a DataTable-friendly way
-        $dataTable = new \LiveControl\EloquentDataTable\DataTable($this->crud->query, $columns);
+        $request = request();
+        $query = clone $this->crud->query;
+        $model = $this->crud->model;
+        $databaseColumns = $model->getConnection()
+            ->getSchemaBuilder()
+            ->getColumnListing($model->getTable());
+        $searchableColumns = array_values(array_intersect($columns, $databaseColumns));
 
-        // make the datatable use the column types instead of just echoing the text
-        $dataTable->setFormatRowFunction(function ($entry) {
-            // get the actual HTML for each row's cell
-            $row_items = $this->crud->getRowViews($entry, $this->crud);
+        // DataTables global search. Only real model columns are accepted as
+        // SQL identifiers; request-provided identifiers are never trusted.
+        $search = trim((string) $request->input('search.value', ''));
+        if ($search !== '') {
+            $searchableColumns = array_filter($searchableColumns, function ($column) {
+                return is_string($column)
+                    && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $column);
+            });
 
-            // add the buttons as the last column
+            if ($searchableColumns) {
+                $query->where(function ($nestedQuery) use ($searchableColumns, $search) {
+                    foreach ($searchableColumns as $column) {
+                        $nestedQuery->orWhere($column, 'like', '%'.$search.'%');
+                    }
+                });
+            }
+        }
+
+        $recordsFiltered = (clone $query)->count();
+        $recordsTotal = (clone $this->crud->query)->count();
+
+        // Apply ordering only when the requested column is part of the CRUD
+        // configuration. This also prevents SQL injection through order[].
+        $order = $request->input('order.0', []);
+        $orderIndex = Arr::get($order, 'column');
+        $visibleColumnIndex = $orderIndex !== null
+            ? (int) $orderIndex - ($this->crud->details_row ? 1 : 0)
+            : -1;
+        $visibleColumnNames = collect($this->crud->columns)->pluck('name')->values()->all();
+        $requestedColumn = $visibleColumnNames[$visibleColumnIndex] ?? null;
+
+        if (is_string($requestedColumn) && in_array($requestedColumn, $databaseColumns, true)) {
+            $direction = strtolower((string) Arr::get($order, 'dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+            $query->orderBy($requestedColumn, $direction);
+        }
+
+        $start = max(0, (int) $request->input('start', 0));
+        $length = (int) $request->input('length', $this->crud->getDefaultPageLength());
+
+        if ($length >= 0) {
+            $query->skip($start)->take($length);
+        }
+
+        $entries = $query->get();
+        $data = [];
+
+        foreach ($entries as $entry) {
+            $row = $this->crud->getRowViews($entry, $this->crud);
+
             if ($this->crud->buttons->where('stack', 'line')->count()) {
-                $row_items[] = \View::make('crud::inc.button_stack', ['stack' => 'line'])
-                                ->with('crud', $this->crud)
-                                ->with('entry', $entry)
-                                ->render();
+                $row[] = View::make('crud::inc.button_stack', ['stack' => 'line'])
+                    ->with('crud', $this->crud)
+                    ->with('entry', $entry)
+                    ->render();
             }
 
-            // add the details_row buttons as the first column
             if ($this->crud->details_row) {
-                array_unshift($row_items, \View::make('crud::columns.details_row_button')
-                                ->with('crud', $this->crud)
-                                ->with('entry', $entry)
-                                ->render());
+                array_unshift($row, View::make('crud::columns.details_row_button')
+                    ->with('crud', $this->crud)
+                    ->with('entry', $entry)
+                    ->render());
             }
 
-            return $row_items;
-        });
+            $data[] = $row;
+        }
 
-        return $dataTable->make();
+        return response()->json([
+            'draw' => (int) $request->input('draw', 0),
+            'recordsTotal' => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'data' => $data,
+        ]);
     }
 }
