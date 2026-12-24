@@ -72,6 +72,16 @@ class CrudPanel
         $this->setErrorDefaults();
     }
 
+	/**
+	 * Register a CRUD resource route.
+	 *
+	 * Backward compatibility with Backpack CRUD 3.2.
+	 */
+	public function resource($name, $controller, array $options = [])
+	{
+		return CrudServiceProvider::resource($name, $controller, $options);
+	}
+
     // ------------------------------------------------------
     // BASICS - model, route, entity_name, entity_name_plural
     // ------------------------------------------------------
